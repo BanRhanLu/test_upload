@@ -173,7 +173,7 @@ function pass(p){
 const rows=()=>D.filter(pass).sort((a,b)=>{
   const x=a[sortK],y=b[sortK];
   if(x==null) return 1; if(y==null) return -1;
-  return x<y?sortD:x>y?-sortD:0;});
+  return x<y?-sortD:x>y?sortD:0;});
 
 function go(v){view=v;cur=cur||D[0].id;location.hash=v;draw();}
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["lb","cd","cp","mt"].includes(h)&&h!=view){view=h;draw();}});
@@ -183,7 +183,9 @@ function chips(name,opts,val){
     `<button class="chip" aria-pressed="${val==v}" onclick="setF('${name}','${v}')">${l}</button>`).join("")+`</div>`;
 }
 function setF(k,v){F[k]=v;draw();}
-function setN(k,v){F[k]=+v;draw();}
+function setN(k,v){F[k]=+v;
+  const l=document.getElementById("v-"+k), m=document.getElementById("lbmain");
+  if(l&&m){l.textContent=F[k];m.innerHTML=lbMain();} else draw();}
 function tog(k){F[k]=!F[k];draw();}
 function openCard(id){cur=id;view="cd";location.hash="cd";draw();window.scrollTo(0,0);}
 function toggleStar(e,id){e.stopPropagation();star.has(id)?star.delete(id):star.add(id);draw();}
@@ -193,21 +195,21 @@ function filters(){
    <div class="fil"><h3>基本條件</h3>
     <div class="f">${chips("role",[["all","全部"],["sp","先發"],["rp","後援"]],F.role)}</div>
     <div class="f">${chips("hand",[["all","左右投"],["R","右投"],["L","左投"]],F.hand)}</div>
-    <div class="f"><label>年齡上限 <b class="num">${F.ageMax}</b></label>
+    <div class="f"><label>年齡上限 <b class="num" id="v-ageMax">${F.ageMax}</b></label>
       <input type="range" min="22" max="40" value="${F.ageMax}" oninput="setN('ageMax',this.value)"></div>
-    <div class="f"><label>投球局數下限 <b class="num">${F.ipMin}</b></label>
+    <div class="f"><label>投球局數下限 <b class="num" id="v-ipMin">${F.ipMin}</b></label>
       <input type="range" min="0" max="140" step="10" value="${F.ipMin}" oninput="setN('ipMin',this.value)"></div>
     <div class="tog"><span>不在 40 人名單</span>
       <button class="sw" aria-pressed="${F.off40}" aria-label="只看不在 40 人名單" onclick="tog('off40')"></button></div>
    </div>
    <div class="fil"><h3>分數門檻</h3>
-    <div class="f"><label>Pitching+ ≥ <b class="num">${F.pitMin}</b></label>
+    <div class="f"><label>Pitching+ ≥ <b class="num" id="v-pitMin">${F.pitMin}</b></label>
       <input type="range" min="0" max="125" value="${F.pitMin}" oninput="setN('pitMin',this.value)"></div>
-    <div class="f"><label>落差（品質 PR − 帳面 PR）≥ <b class="num">${F.gapMin}</b></label>
+    <div class="f"><label>落差（品質 PR − 帳面 PR）≥ <b class="num" id="v-gapMin">${F.gapMin}</b></label>
       <input type="range" min="-100" max="80" step="10" value="${F.gapMin}" oninput="setN('gapMin',this.value)"></div>
    </div>
    <div class="fil"><h3>球路特性</h3>
-    <div class="f"><label>速球均速 ≥ <b class="num">${F.vMin}</b> km/h</label>
+    <div class="f"><label>速球均速 ≥ <b class="num" id="v-vMin">${F.vMin}</b> km/h</label>
       <input type="range" min="0" max="158" step="2" value="${F.vMin}" oninput="setN('vMin',this.value)"></div>
     <div class="tog"><span>有武器球<span class="sub"> 至少一球種 Stuff+ ≥ 110</span></span>
       <button class="sw" aria-pressed="${F.weapon}" aria-label="只看有武器球" onclick="tog('weapon')"></button></div>
@@ -223,12 +225,13 @@ function reset(){F={pitMin:0,gapMin:-100,vMin:0,role:"all",hand:"all",ageMax:40,
 const COLS=[["name","投手","l"],["eraplus","ERA+"],["fipPR","FIP PR"],["stuff","Stuff+"],
   ["loc","Location+"],["pit","Pitching+ (PR)"],["gap","落差"]];
 
-function lb(){
+function lb(){ return `<div class="grid">${filters()}<div id="lbmain">${lbMain()}</div></div>`; }
+function lbMain(){
   const r=rows();
-  return `<div class="grid">${filters()}<div>
+  return `
    <div class="bar"><h2>2026 年 3A 投手</h2>
     <span class="n num">符合條件 ${r.length} / ${D.length} 人</span>
-    <span class="sp"><span id="csvmsg" class="sub" role="status" style="margin-right:9px">${csvMsg}</span><button class="btn" onclick="csv()">匯出 CSV</button></span></div>
+    </div>
    <div class="note"><b>落差</b> ＝ Pitching+ 的 PR 減去 FIP 的 PR。數字越大，代表投球品質比帳面成績好，越可能是被低估的遺珠。把「落差」拉到 +40 以上試試看。</div>
    <div class="panel tw"><table><thead><tr>${
      COLS.map(([k,l,c])=>`<th class="${c||''}" ${sortK==k?'data-on="1"':''} onclick="sort('${k}')">${l}${sortK==k?(sortD<0?" ↓":" ↑"):""}</th>`).join("")
@@ -245,29 +248,9 @@ function lb(){
      : `<tr><td colspan="8" class="empty">沒有投手符合目前的條件。把門檻調低，或清除全部條件。</td></tr>`
    }</tbody></table></div>
    ${star.size?`<div class="bar" style="margin-top:14px"><span class="n">已選 ${star.size} 位</span>
-     <span class="sp"><button class="btn" onclick="go('cp')">並排比較 →</button></span></div>`:""}
-  </div></div>`;
+     <span class="sp"><button class="btn" onclick="go('cp')">並排比較 →</button></span></div>`:""}`;
 }
 function sort(k){if(sortK==k)sortD*=-1;else{sortK=k;sortD=-1;}draw();}
-let csvMsg="";
-function csvText(){
-  const r=rows(), h=["投手","投","年齡","聯盟","局數","ERA","ERA+","FIP","FIP PR","Stuff+","Location+","Pitching+","Pitching+ PR","落差","球數"];
-  const b=r.map(p=>[p.name,p.throws,p.age,p.league,p.ip,p.era,p.eraplus,p.fip,p.fipPR,p.stuff,p.loc,p.pit,p.pitPR,p.gap,p.pitches]);
-  return "\ufeff"+[h,...b].map(x=>x.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");
-}
-function say(m){csvMsg=m;const e=document.getElementById("csvmsg");if(e)e.textContent=m;}
-async function csv(){
-  const t=csvText(), n=rows().length;
-  let dl=null;
-  try{ if(window.claude&&window.claude.use) dl=await Promise.race([window.claude.use("downloads"),new Promise(r=>setTimeout(()=>r(null),4000))]); }catch(e){}
-  if(dl){
-    try{ await dl.save({filename:"3a_leaderboard_2026.csv",data:t}); say(`已匯出 ${n} 位投手`); return; }
-    catch(e){ if(e&&e.code=="declined"){ say("已取消匯出"); return; } }
-  }
-  try{ await navigator.clipboard.writeText(t.slice(1)); say(`這個畫面無法存檔，已把 ${n} 位投手的 CSV 複製到剪貼簿，可直接貼到試算表`); }
-  catch(e){ say("這個畫面無法匯出，請改用電腦瀏覽器開啟"); }
-}
-
 function donut(mix){
   let a=0,p=[];const R=44,C=2*Math.PI*R;
   mix.forEach(m=>{const f=m.u/100;p.push(`<circle r="${R}" cx="60" cy="60" fill="none" stroke="${PC[m.t]||'#94A3B8'}"
